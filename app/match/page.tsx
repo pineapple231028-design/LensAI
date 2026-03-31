@@ -1,5 +1,6 @@
 "use client"
 
+import { Suspense } from "react"
 import { useEffect, useState } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
@@ -15,7 +16,7 @@ interface MatchResult {
   representative_works: string[]
 }
 
-export default function MatchPage() {
+function MatchContent() {
   const searchParams = useSearchParams()
   const query = searchParams.get("q")
   const router = useRouter()
@@ -173,5 +174,23 @@ export default function MatchPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function MatchPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center px-6">
+        <div className="text-center max-w-md">
+          <div className="loading-bar w-48 mx-auto mb-8" />
+          <span className="section-label mb-4 block">检索中</span>
+          <p className="font-body text-[#8a8a8a] text-lg">
+            正在档案室中查找匹配的风格...
+          </p>
+        </div>
+      </div>
+    }>
+      <MatchContent />
+    </Suspense>
   )
 }
