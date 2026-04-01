@@ -1,20 +1,43 @@
 "use client"
 
 import { useState } from "react"
-import { Copy, Check } from "lucide-react"
+import { Copy, Check, Loader2, Sparkles } from "lucide-react"
+
+interface StyleInfo {
+  name: string
+  type: string
+  keywords: string[]
+  visual_elements: {
+    lighting: string
+    color: string
+    camera: string
+  }
+  narrative_rhythm: string
+  representative_works: string[]
+}
 
 interface PromptTemplates {
   jiming: string
   keling: string
 }
 
-export default function PromptGenerator({ templates }: { templates: PromptTemplates }) {
+export default function PromptGenerator({
+  templates,
+  styleInfo
+}: {
+  templates: PromptTemplates
+  styleInfo: StyleInfo
+}) {
   const [subject, setSubject] = useState("")
   const [platform, setPlatform] = useState<"jiming" | "keling">("jiming")
   const [generated, setGenerated] = useState("")
   const [copied, setCopied] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [useAI, setUseAI] = useState(true)
 
-  const handleGenerate = () => {
+  // 本地模板生成（备用方案）
+  const generateLocal = () => {
     const template = templates[platform]
     const replacement = subject.trim() || "主体"
 
@@ -28,7 +51,52 @@ export default function PromptGenerator({ templates }: { templates: PromptTempla
       result += "，4K画质，高清"
     }
 
-    setGenerated(result)
+    return result
+  }
+
+  // AI 生成
+  const generateWithAI = async () => {
+    setLoading(true)
+    setError(null)
+
+    try {
+      const response = await fetch('/api/generate-prompt', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          styleInfo,
+          subject: subject.trim() || "一个场景",
+          platform,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || '生成失败')
+      }
+
+      setGenerated(data.prompt)
+    } catch (err) {
+      console.error('生成失败:', err)
+      setError(err instanceof Error ? err.message : '生成失败，请重试')
+      // 如果AI生成失败，回退到本地模板
+      if (useAI) {
+        setGenerated(generateLocal())
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleGenerate = () => {
+    if (useAI) {
+      generateWithAI()
+    } else {
+      setGenerated(generateLocal())
+    }
   }
 
   const handleCopy = () => {
@@ -40,7 +108,22 @@ export default function PromptGenerator({ templates }: { templates: PromptTempla
 
   return (
     <div className="border-t border-[#404040] pt-8">
-      <span className="section-label mb-6 block">Prompt 生成器</span>
+      <div className="flex items-center justify-between mb-6">
+        <span className="section-label">Prompt 生成器</span>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setUseAI(!useAI)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono transition-colors ${
+              useAI
+                ? 'bg-[#e8e4dc] text-[#1a1a1a]'
+                : 'bg-[#1a1a1a] text-[#8a8a8a] border border-[#404040]'
+            }`}
+          >
+            <Sparkles className="w-3 h-3" />
+            {useAI ? 'AI 生成' : '模板生成'}
+          </button>
+        </div>
+      </div>
 
       <div className="space-y-6">
         {/* Subject Input */}
@@ -79,16 +162,35 @@ export default function PromptGenerator({ templates }: { templates: PromptTempla
           </button>
         </div>
 
+        {/* Error Message */}
+        {error && (
+          <div className="bg-red-900/20 border border-red-900/50 p-3 text-red-400 text-sm">
+            {error}
+            <span className="text-[#8a8a8a] ml-2">已使用本地模板生成</span>
+          </div>
+        )}
+
         {/* Generate Button */}
         <button
           onClick={handleGenerate}
-          className="btn-primary"
+          disabled={loading}
+          className="btn-primary flex items-center justify-center gap-2 disabled:opacity-50"
         >
-          生成 Prompt
+          {loading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>AI 生成中...</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4" />
+              <span>{useAI ? 'AI 生成 Prompt' : '生成 Prompt'}</span>
+            </>
+          )}
         </button>
 
         {/* Generated Result */}
-        {generated && (
+        {generated && !loading && (
           <div className="animate-slide-up">
             <div className="relative">
               <div className="bg-[#1a1a1a] border border-[#404040] p-4 pr-12">

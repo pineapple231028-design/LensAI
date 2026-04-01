@@ -146,7 +146,17 @@ export default function StyleDetailPage() {
           <div className="divider mb-8" />
 
           {/* Prompt Generator */}
-          <PromptGenerator templates={style.prompt_templates} />
+          <PromptGenerator
+            templates={style.prompt_templates}
+            styleInfo={{
+              name: style.name,
+              type: style.type,
+              keywords: style.keywords,
+              visual_elements: style.visual_elements,
+              narrative_rhythm: style.narrative_rhythm,
+              representative_works: style.representative_works,
+            }}
+          />
         </div>
       </div>
     </div>
